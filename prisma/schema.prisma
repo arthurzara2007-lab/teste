@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum SubscriptionStatus {
+  pending
+  active
+  canceled
+  expired
+}
+
+model User {
+  id               String                   @id @default(cuid())
+  name             String?
+  email            String                   @unique
+  passwordHash     String?
+  emailVerified    Boolean                  @default(false)
+  image            String?
+  role             UserRole                 @default(USER)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  tokens           EmailVerificationToken[]
+  subscriptions    Subscription[]
+  metrics          Metric[]
+  routeProgress    UserRouteProgress[]
+  auditLogs        AuditLog[]
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Plan {
+  id           String         @id @default(cuid())
+  slug         String         @unique
+  name         String
+  priceBrl     Float
+  durationDays Int?
+  isLifetime   Boolean        @default(false)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id         String             @id @default(cuid())
+  userId     String
+  planId     String
+  status     SubscriptionStatus @default(pending)
+  startedAt  DateTime?
+  expiresAt  DateTime?
+  isLifetime Boolean            @default(false)
+  user       User               @relation(fields: [userId], references: [id])
+  plan       Plan               @relation(fields: [planId], references: [id])
+}
+
+model Route {
+  id          String              @id @default(cuid())
+  slug        String              @unique
+  title       String
+  category    String
+  description String
+  steps       RouteStep[]
+  progress    UserRouteProgress[]
+}
+
+model RouteStep {
+  id          String @id @default(cuid())
+  routeId     String
+  order       Int
+  title       String
+  description String
+  route       Route  @relation(fields: [routeId], references: [id])
+}
+
+model UserRouteProgress {
+  id                 String   @id @default(cuid())
+  userId             String
+  routeId            String
+  completedStepsJson Json
+  updatedAt          DateTime @updatedAt
+  user               User     @relation(fields: [userId], references: [id])
+  route              Route    @relation(fields: [routeId], references: [id])
+
+  @@unique([userId, routeId])
+}
+
+model Metric {
+  id         String   @id @default(cuid())
+  userId     String
+  date       DateTime
+  orders     Int
+  revenueBrl Float
+  visits     Int
+  user       User     @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  event     String
+  metaJson  Json?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+}
